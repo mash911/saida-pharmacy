@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
+  "versionCode": 4,
+  "versionName": "1.3",
   "apkUrl": "https://github.com/mash911/saida-pharmacy/releases/latest/download/saida-pharmacy.apk",
-  "notes": "",
-  "force": false
+  "notes": "جديد: زر «شارك» صار يعمل صورة حلوة فيها الصيدلية المناوبة وتاريخ اليوم ورابط تحميل التطبيق، جاهزة للواتساب والفيس 📲",
+  "force": true
 }
