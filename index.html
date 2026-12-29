@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>صيدلية صيدا المناوبة - أبو يحيى</title>
+<title>الصيدلية المناوبة في صيدا - أبو يحيى</title>
 <meta name="description" content="اعرف مين الصيدلية المناوبة بصيدا بلمسة وحدة. تطبيق مجاني لجوالات أندرويد.">
-<meta property="og:title" content="صيدلية صيدا المناوبة">
+<meta property="og:title" content="الصيدلية المناوبة في صيدا">
 <meta property="og:description" content="اعرف مين مناوب بصيدا بلمسة وحدة. حمّل التطبيق مجانًا.">
-<meta property="og:image" content="assets/og.png">
+<meta property="og:image" content="https://saida-pharmacy.vercel.app/assets/og-1.4.png">
+<meta property="og:url" content="https://saida-pharmacy.vercel.app/">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#064e3b">
-<link rel="icon" href="assets/icon.png">
+<link rel="icon" href="assets/icon-1.4.png">
 <style>
 @font-face{font-family:Cairo;src:url(assets/Cairo.ttf);font-weight:200 1000;font-display:swap}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -24,6 +26,8 @@ h1 span{color:#10b981}
 .sub{font-size:18px;font-weight:600;color:#3f6b5d;margin-top:6px}
 .card{background:#fff;border-radius:24px;padding:20px;margin-top:24px;box-shadow:0 10px 30px rgba(6,40,30,.08);border:1px solid #e3eeea}
 .badge{display:inline-block;background:#ecfdf5;color:#059669;font-weight:800;font-size:13px;padding:4px 12px;border-radius:30px}
+.date{font-weight:800;margin-top:8px}
+.ph+.ph{border-top:1px solid #dcebe5;margin-top:14px;padding-top:6px}
 .duty{font-size:26px;font-weight:900;margin-top:8px}
 .addr{color:#3f6b5d;font-weight:600;margin-top:2px}
 .time{color:#8aa79d;font-size:14px;margin-top:6px}
@@ -41,15 +45,14 @@ footer a{color:#059669;font-weight:800;text-decoration:none}
 <body>
 <div class="bg"><div class="blob"></div></div>
 <main>
-  <img class="logo" src="assets/icon.png" alt="أيقونة التطبيق">
-  <h1><span>الصيدلية المناوبة</span><br>بصيدا</h1>
+  <img class="logo" src="assets/icon-1.4.png" alt="أيقونة التطبيق">
+  <h1><span>الصيدلية المناوبة</span><br>في صيدا</h1>
   <p class="sub">اعرف مين مناوب بلمسة وحدة</p>
 
   <div class="card" id="today">
-    <span class="badge">● المناوبة الليلة</span>
-    <div class="duty" id="name">…</div>
-    <div class="addr" id="addr"></div>
-    <div class="time" id="time"></div>
+    <span class="badge" id="badge">● المناوبة الليلة</span>
+    <div class="date" id="date"></div>
+    <div id="list"></div>
   </div>
 
   <a class="btn" href="https://github.com/mash911/saida-pharmacy/releases/latest/download/saida-pharmacy.apk">
@@ -68,7 +71,7 @@ footer a{color:#059669;font-weight:800;text-decoration:none}
     </ol>
   </div>
 
-  <img class="shot" src="assets/story.png" alt="شكل التطبيق">
+  <img class="shot" src="assets/story-1.4.png" alt="شكل التطبيق">
 
   <footer>
     تصميم وتطوير: <b>أبو يحيى</b><br>
@@ -83,15 +86,27 @@ footer a{color:#059669;font-weight:800;text-decoration:none}
     const s = await (await fetch('data/schedule.json', {cache: 'no-store'})).json();
     const u = await (await fetch('data/update.json', {cache: 'no-store'})).json().catch(() => null);
     if (u) $('ver').textContent = 'النسخة ' + u.versionName;
-    // المناوبة بتخلص الساعة 1 بالليل: قبل الـ 1 منحسبها عاليوم اللي قبل
-    const now = new Date(Date.now() - 60 * 60 * 1000);
-    const d = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-    const day = s.days.find(x => x.date === d);
-    if (!day) { $('name').textContent = 'الجدول الجديد لسا ما نزل'; return; }
-    const t = h => { const [H, M] = h.split(':').map(Number); const p = H >= 12 ? (H >= 21 || H < 1 ? 'بالليل' : 'المسا') : (H < 5 ? 'بالليل' : 'الصبح'); return (H % 12 || 12) + (M ? ':' + String(M).padStart(2, '0') : '') + ' ' + p; };
-    $('name').innerHTML = day.duty.map(x => 'صيدلية ' + s.pharmacies[x.id].name).join('<br>');
-    $('addr').innerHTML = day.duty.map(x => s.pharmacies[x.id].address).join(' · ');
-    $('time').innerHTML = day.duty.map(x => 'من ' + t(x.from || s.default.from) + ' لـ ' + t(x.to || s.default.to)).join('<br>');
+    // نفس منطق التطبيق: المناوب الآن (حتى بعد نص الليل)، وإلا المناوبة الجاية
+    const now = new Date(), at = (d, h, plus) => { const [y, m, dd] = d.split('-').map(Number), [H, M] = h.split(':').map(Number); return new Date(y, m - 1, dd + plus, H, M); };
+    const all = s.days.flatMap(x => x.duty.map(q => {
+      const from = q.from || s.default.from, to = q.to || s.default.to;
+      return {date: x.date, from, to, p: s.pharmacies[q.id], start: at(x.date, from, 0), end: at(x.date, to, to <= from ? 1 : 0)};
+    })).filter(x => x.end > now).sort((a, b) => a.start - b.start);
+    if (!all.length) { $('badge').textContent = 'الجدول الجديد لم يصدر بعد'; return; }
+    const duty = all.filter(x => x.date === all[0].date);
+    const live = duty.some(x => x.start <= now);
+    $('badge').textContent = live ? '● المناوبة الآن' : '● المناوبة القادمة';
+    const t = h => { const [H, M] = h.split(':').map(Number); const p = H < 5 ? 'بالليل' : H < 12 ? 'الصبح' : H < 16 ? 'الظهر' : H < 19 ? 'العصر' : 'المسا'; return (H % 12 || 12) + (M ? ':' + String(M).padStart(2, '0') : '') + ' ' + p; };
+    const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const [y, m, dd] = duty[0].date.split('-').map(Number);
+    $('date').textContent = days[new Date(y, m - 1, dd).getDay()] + ' ' + dd + ' / ' + m + ' / ' + y;
+    for (const x of duty) {
+      const b = document.createElement('div'); b.className = 'ph';
+      for (const [c, v] of [['duty', 'صيدلية ' + x.p.name], ['addr', x.p.address], ['time', 'من ' + t(x.from) + ' لـ ' + t(x.to)]]) {
+        const e = document.createElement('div'); e.className = c; e.textContent = v; b.append(e);
+      }
+      $('list').append(b);
+    }
   } catch (e) { $('today').style.display = 'none'; }
 })();
 </script>
